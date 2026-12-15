@@ -237,9 +237,9 @@ class Image {
 	/**
 	 * Builds the URL for an image size of this image.
 	 *
-	 * Every URL for an image size that Timmy generates goes through this method. Extend this
-	 * class and overwrite this method or use the `timmy/image/url` filter if the images should be
-	 * served from somewhere else than the WordPress uploads folder.
+	 * The URLs for all image sizes except `full` and `original` go through this method. Extend
+	 * this class and overwrite this method or use the `timmy/image/url` filter if the images
+	 * should be served from somewhere else than the WordPress uploads folder.
 	 *
 	 * @since 2.7.0
 	 *
@@ -262,6 +262,9 @@ class Image {
 		 * serve image sizes that are generated somewhere else, for example by a Content Delivery
 		 * Network (CDN). No image file is read from or written to disk in that case. Any other
 		 * value than a non-empty string, like `null` or `false`, lets Timmy build the URL itself.
+		 *
+		 * The filter doesn’t run for the `full` and `original` sizes, for ignored images and for
+		 * images that are requested through WordPress functions.
 		 *
 		 * @since 2.7.0
 		 *

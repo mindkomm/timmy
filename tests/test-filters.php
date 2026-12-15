@@ -261,6 +261,31 @@ class TestFilters extends TimmyUnitTestCase {
 	}
 
 	/**
+	 * Makes sure that local files can be skipped through the timmy/resize/ignore filter, as
+	 * documented for the timmy/image/url filter.
+	 */
+	public function test_image_url_can_skip_local_files() {
+		$this->add_filter_temporarily( 'timmy/image/url', function() {
+			return 'https://cdn.example.com/image.jpg';
+		} );
+
+		$this->add_filter_temporarily( 'timmy/resize/ignore', function( $ignore ) {
+			return $ignore || doing_filter( 'image_downsize' );
+		}, 20 );
+
+		$attachment = $this->create_image();
+
+		$this->assertEquals(
+			[ $this->get_upload_path() . '/test.jpg' ],
+			glob( $this->get_upload_path() . '/*.*' )
+		);
+		$this->assertEquals(
+			'https://cdn.example.com/image.jpg',
+			get_timber_image_src( $attachment, 'large' )
+		);
+	}
+
+	/**
 	 * @ticket https://github.com/mindkomm/timmy/issues/28
 	 */
 	function test_generate_srcset_sizes_active() {
