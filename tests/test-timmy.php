@@ -159,4 +159,98 @@ class TestTimmy extends TimmyUnitTestCase {
 		$url = wp_get_attachment_image_url('');
 		$this->assertFalse($url);
 	}
+
+	/**
+	 * Adds an image_downsize filter that runs before Timmy and returns external URLs for all sizes.
+	 */
+	private function add_external_downsize_filter() {
+		$this->add_filter_temporarily( 'image_downsize', function( $return, $attachment_id, $size ) {
+			$name = is_array( $size ) ? implode( 'x', $size ) : $size;
+
+			return [ "https://cdn.example.com/{$name}/test.jpg?quality=80", 1400, 933, true ];
+		}, 5, 3 );
+	}
+
+	public function test_image_downsize_respects_earlier_filter() {
+		$attachment = $this->create_image();
+		$file       = $this->get_upload_path() . '/test-1400x0-c-default.jpg';
+
+		unlink( $file );
+
+		$this->add_external_downsize_filter();
+
+		$this->assertSame(
+			[ 'https://cdn.example.com/large/test.jpg?quality=80', 1400, 933, true ],
+			image_downsize( $attachment->ID, 'large' )
+		);
+		$this->assertSame(
+			'https://cdn.example.com/300x300/test.jpg?quality=80',
+			image_downsize( $attachment->ID, [ 300, 300 ] )[0]
+		);
+		$this->assertFileDoesNotExist( $file );
+	}
+
+	/**
+	 * WordPress only short-circuits for truthy values.
+	 *
+	 * @dataProvider provide_falsy_values
+	 */
+	public function test_image_downsize_ignores_falsy_values_from_earlier_filter( $value ) {
+		$attachment = $this->create_image();
+
+		$this->add_filter_temporarily( 'image_downsize', function() use ( $value ) {
+			return $value;
+		}, 5 );
+
+		$this->assertSame(
+			[ $this->get_upload_url() . '/test-1400x0-c-default.jpg', 1400, 933, true ],
+			image_downsize( $attachment->ID, 'large' )
+		);
+	}
+
+	public function provide_falsy_values() {
+		return [
+			'false'       => [ false ],
+			'null'        => [ null ],
+			'empty array' => [ [] ],
+		];
+	}
+
+	/**
+	 * Timmy uses the full size as the source for resizing, so it must not be an external URL.
+	 */
+	public function test_earlier_downsize_filter_is_not_used_as_source_for_resizing() {
+		$attachment = $this->create_image();
+		$requests   = [];
+
+		$this->add_external_downsize_filter();
+		$this->add_filter_temporarily( 'pre_http_request', function( $response, $args, $url ) use ( &$requests ) {
+			$requests[] = $url;
+
+			return new WP_Error( 'http_request_failed', 'Not available.' );
+		}, 10, 3 );
+
+		$this->assertSame(
+			sprintf(
+				'%1$s/test-560x0-c-default.jpg 560w, %1$s/test-1400x0-c-default.jpg 1400w',
+				$this->get_upload_url()
+			),
+			get_timber_image_srcset( $attachment, 'large' )
+		);
+		$this->assertSame( [], $requests );
+	}
+
+	/**
+	 * Makes sure that no external file names are saved in the attachment metadata.
+	 */
+	public function test_earlier_downsize_filter_is_not_used_for_metadata() {
+		$this->add_external_downsize_filter();
+
+		$attachment = $this->create_image();
+		$meta       = wp_get_attachment_metadata( $attachment->ID, true );
+
+		$this->assertSame( 'test-1400x0-c-default.jpg', $meta['sizes']['large']['file'] );
+		$this->assertSame( 'image/jpeg', $meta['sizes']['large']['mime-type'] );
+		$this->assertFileExists( $this->get_upload_path() . '/test-1400x0-c-default.jpg' );
+	}
 }
