@@ -490,4 +490,53 @@ class TestFunctions extends TimmyUnitTestCase {
 		$this->assertEquals( 600, $width );
 		$this->assertEquals( 400, $height );
 	}
+
+	/**
+	 * Serves an attachment from an external host where downloads fail.
+	 *
+	 * Timber tries to download external images before it resizes them and returns an empty string
+	 * if that fails.
+	 */
+	private function make_attachment_external_and_unavailable() {
+		$this->add_filter_temporarily( 'wp_get_attachment_url', function( $url ) {
+			return 'https://external.example.com/' . wp_basename( $url );
+		} );
+
+		$this->add_filter_temporarily( 'pre_http_request', function() {
+			return new WP_Error( 'http_request_failed', 'Not available.' );
+		} );
+	}
+
+	public function test_srcset_is_false_when_external_image_is_unavailable() {
+		$attachment = $this->create_image();
+		$this->make_attachment_external_and_unavailable();
+
+		$this->assertFalse( get_timber_image_srcset( $attachment, 'large' ) );
+		$this->assertFalse( get_timber_image_srcset( $attachment, 'webp' ) );
+		$this->assertFalse( get_timber_image_srcset( $attachment, 'large-x-descriptors' ) );
+	}
+
+	public function test_src_falls_back_to_original_when_external_image_is_unavailable() {
+		$attachment = $this->create_image();
+		$this->make_attachment_external_and_unavailable();
+
+		$this->assertEquals(
+			'https://external.example.com/test.jpg',
+			get_timber_image_src( $attachment, 'large' )
+		);
+		$this->assertEquals(
+			'https://external.example.com/test.jpg',
+			get_timber_image_src( $attachment, 'webp' )
+		);
+	}
+
+	public function test_responsive_image_when_external_image_is_unavailable() {
+		$attachment = $this->create_image();
+		$this->make_attachment_external_and_unavailable();
+
+		$this->assertEquals(
+			' src="https://external.example.com/test.jpg" width="1400" height="933" loading="lazy" alt=""',
+			get_timber_image_responsive( $attachment, 'large' )
+		);
+	}
 }

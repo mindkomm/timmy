@@ -248,6 +248,12 @@ class Image {
 			$src = Timmy::to_webp( $src, $this->size );
 		}
 
+		// Timber returns an empty string when an external image can’t be downloaded or isn’t a
+		// supported image. Use the original image instead of an empty src.
+		if ( '' === $src ) {
+			return $this->auto_full_src();
+		}
+
 		return $src;
 	}
 
@@ -465,7 +471,10 @@ class Image {
 		$width_descriptor = $this->srcset_width_descriptor( $width, $height );
 
 		// Add the image source with the width as the descriptor so that they can be sorted later.
-		$srcset[ $width_descriptor ] = $default_size . " {$width_descriptor}w";
+		// Skip empty URLs, because they would lead to an invalid srcset.
+		if ( $default_size ) {
+			$srcset[ $width_descriptor ] = $default_size . " {$width_descriptor}w";
+		}
 
 		// Add additional image sizes to srcset.
 		if ( isset( $this->size['srcset'] ) ) {
@@ -509,7 +518,9 @@ class Image {
 					$src = Timmy::to_webp( $src, $this->size );
 				}
 
-				$srcset[ $width_descriptor ] = $src . $suffix;
+				if ( $src ) {
+					$srcset[ $width_descriptor ] = $src . $suffix;
+				}
 			}
 		}
 
