@@ -531,9 +531,19 @@ class Timmy {
 		 * URL, and `self::resize()` then has Timber sideload that remote file into
 		 * `uploads/external/` before resizing it locally.
 		 *
+		 * There are two exceptions where Timmy doesn’t use the value from an earlier filter:
+		 *
+		 * - The full size, because Timmy uses it as the source for resizing. With an external URL,
+		 *   Timber would try to download the image.
+		 * - When attachment metadata is generated, because the file name of the returned URL is
+		 *   saved in the metadata. It always has to be the name of a local file.
+		 *
 		 * @see image_downsize()
 		 */
-		if ( false !== $return ) {
+		if ( $return
+			&& ! in_array( $size, [ 'full', 'original' ], true )
+			&& ! doing_filter( 'wp_generate_attachment_metadata' )
+		) {
 			return $return;
 		}
 
