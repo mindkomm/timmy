@@ -227,26 +227,11 @@ class Image {
 			'max_height' => $this->max_height(),
 		] );
 
-		if ( $this->upscale['allow']
+		$resize = $this->upscale['allow']
 			|| ( $this->max_width() !== $width )
-			|| ( 0 === $width && $height !== $this->max_height() )
-		) {
-			// Resize the image for that size.
-			$src = Timmy::resize(
-				$this->size,
-				$this->full_src(),
-				$width,
-				$height,
-				$this->resize_crop,
-				$this->resize_force
-			);
-		} else {
-			$src = $this->auto_full_src();
-		}
+			|| ( 0 === $width && $height !== $this->max_height() );
 
-		if ( $args['webp'] ) {
-			$src = Timmy::to_webp( $src, $this->size );
-		}
+		$src = $this->build_src( $width, $height, $args['webp'], $resize );
 
 		// Timber returns an empty string when an external image can’t be downloaded or isn’t a
 		// supported image. Use the original image instead of an empty src.
@@ -255,6 +240,72 @@ class Image {
 		}
 
 		return $src;
+	}
+
+	/**
+	 * Builds the URL for an image size of this image.
+	 *
+	 * The URLs for all image sizes except `full` and `original` go through this method. Extend
+	 * this class and overwrite this method or use the `timmy/image/url` filter if the images
+	 * should be served from somewhere else than the WordPress uploads folder.
+	 *
+	 * @since 2.7.0
+	 *
+	 * @param int   $width  The width the image should be resized to.
+	 * @param int   $height The height the image should be resized to.
+	 * @param mixed $webp   Whether the image should be converted to WebP. Only evaluated for
+	 *                      truthiness, because the `webp` key of an image size configuration can
+	 *                      also be an array of WebP options.
+	 * @param bool  $resize Optional. Whether the image needs to be resized. If `false`, the
+	 *                      original image already has the requested size and is used as it is.
+	 *                      Default true.
+	 *
+	 * @return string The URL of the image size.
+	 */
+	protected function build_src( $width, $height, $webp, $resize = true ) {
+		/**
+		 * Filters the URL for an image size.
+		 *
+		 * Returning a URL short-circuits the resizing of the image. This makes it possible to
+		 * serve image sizes that are generated somewhere else, for example by a Content Delivery
+		 * Network (CDN). No image file is read from or written to disk in that case. Any other
+		 * value than a non-empty string, like `null` or `false`, lets Timmy build the URL itself.
+		 *
+		 * The filter doesn’t run for the `full` and `original` sizes, for ignored images and for
+		 * images that are requested through WordPress functions.
+		 *
+		 * @since 2.7.0
+		 *
+		 * @param string|null  $url    The image URL. Default null.
+		 * @param int          $width  The width the image should be resized to.
+		 * @param int          $height The height the image should be resized to.
+		 * @param bool         $webp   Whether the image should be converted to WebP.
+		 * @param \Timmy\Image $image  Timmy image instance.
+		 */
+		$url = apply_filters( 'timmy/image/url', null, $width, $height, (bool) $webp, $this );
+
+		if ( is_string( $url ) && '' !== $url ) {
+			return $url;
+		}
+
+		if ( $resize ) {
+			$url = Timmy::resize(
+				$this->size,
+				$this->full_src(),
+				$width,
+				$height,
+				$this->resize_crop,
+				$this->resize_force
+			);
+		} else {
+			$url = $this->auto_full_src();
+		}
+
+		if ( $webp ) {
+			$url = Timmy::to_webp( $url, $this->size );
+		}
+
+		return $url;
 	}
 
 	/**
@@ -454,18 +505,7 @@ class Image {
 		] );
 
 		// Get default size for image.
-		$default_size = Timmy::resize(
-			$this->size,
-			$this->full_src(),
-			$width,
-			$height,
-			$this->resize_crop,
-			$this->resize_force
-		);
-
-		if ( $args['webp'] ) {
-			$default_size = Timmy::to_webp( $default_size, $this->size );
-		}
+		$default_size = $this->build_src( $width, $height, $args['webp'] );
 
 		// Get proper width descriptor to handle width values of 0.
 		$width_descriptor = $this->srcset_width_descriptor( $width, $height );
@@ -505,18 +545,7 @@ class Image {
 					: " {$width_descriptor}w";
 
 				// For the new source, we use the same $crop and $force values as the default image.
-				$src = Timmy::resize(
-					$this->size,
-					$this->full_src(),
-					$width_intermediate,
-					$height_intermediate,
-					$this->resize_crop,
-					$this->resize_force
-				);
-
-				if ( $args['webp'] ) {
-					$src = Timmy::to_webp( $src, $this->size );
-				}
+				$src = $this->build_src( $width_intermediate, $height_intermediate, $args['webp'] );
 
 				if ( $src ) {
 					$srcset[ $width_descriptor ] = $src . $suffix;

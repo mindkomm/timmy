@@ -9,6 +9,7 @@
 	- [timmy/use_src_default](#timmyuse_src_default)
 	- [timmy/src_default](#timmysrc_default)
 	- [timmy/image/class](#timmyimageclass)
+	- [timmy/image/url](#timmyimageurl)
 
 ## Filters
 
@@ -251,3 +252,67 @@ add_filter( 'timmy/image/class', function( $class, $attachment_id ) {
     return $class;
 }, 10, 2 );
 ```
+
+### timmy/image/url
+
+Filters the URL for an image size.
+
+Returning a URL short-circuits the resizing of the image. This makes it possible to serve image sizes that are generated somewhere else, for example by a Content Delivery Network (CDN). No image file is read from or written to disk in that case. If you return any other value than a non-empty string, like `null` or `false`, Timmy will build the URL itself.
+
+The filter runs for image sizes that are requested through Timmy’s functions, including sizes where the original image already has the requested width. It doesn’t run for:
+
+- The `full` and `original` sizes. Use WordPress’s `wp_get_attachment_url` filter to change these URLs.
+- Images that Timmy ignores. By default, Timmy only processes JPEG and PNG images. Use the [`timmy/allowed_file_extensions`](#timmyallowed_file_extensions) filter to allow other file types, like WebP or AVIF. SVG and GIF images are always ignored.
+- Images that are requested through WordPress functions like `wp_get_attachment_image()`.
+
+**Parameters**
+
+- **$url**  
+    *(string|null)* The image URL. Default `null`.
+- **$width**  
+    *(int)* The width the image should be resized to.
+- **$height**  
+    *(int)* The height the image should be resized to. Can be `0`, which means that the height is calculated from the aspect ratio of the image.
+- **$webp**  
+    *(bool)* Whether the image should be converted to WebP. If you need the WebP options of the image size, like the quality, you can get them from `$image->size()['webp']`.
+- **$image**  
+    *(Timmy\Image)* Timmy image instance.
+
+**Example**
+
+```php
+// Serve image sizes from a CDN that resizes images on the fly.
+add_filter( 'timmy/image/url', function( $url, $width, $height, $webp, $image ) {
+    $key = get_post_meta( $image->id, 'my_cdn_key', true );
+
+    if ( ! $key ) {
+        return $url;
+    }
+
+    return sprintf(
+        'https://cdn.example.com/%d/%s/%s',
+        $width,
+        $webp ? 'webp' : 'jpeg',
+        $key
+    );
+}, 10, 5 );
+```
+
+If you need more control than a filter can give you, you can also overwrite the protected `Timmy\Image::build_src()` method in [your own image class](./extending-timmy.md).
+
+**Skip local image files**
+
+When an image is uploaded, Timmy still generates local files for the image sizes. If you don’t need them, you can use the [`timmy/resize/ignore`](#timmyresizeignore) filter. Timmy generates these files through WordPress’s `image_downsize` filter, but doesn’t use it to build the URLs in your templates.
+
+```php
+// Don’t generate local files for images that are served from a CDN.
+add_filter( 'timmy/resize/ignore', function( $ignore, $attachment ) {
+    if ( doing_filter( 'image_downsize' ) && get_post_meta( $attachment->ID, 'my_cdn_key', true ) ) {
+        return true;
+    }
+
+    return $ignore;
+}, 20, 2 );
+```
+
+The check needs to work when the image is uploaded. In this example, `my_cdn_key` has to be set before WordPress generates the attachment metadata. WordPress functions like `wp_get_attachment_image()` will then return the original image.
