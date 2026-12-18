@@ -466,6 +466,53 @@ class Helper {
 	}
 
 	/**
+	 * Checks whether WordPress rotated an image based on the EXIF orientation of the original image.
+	 *
+	 * Since WordPress 5.3, WordPress rotates images on upload when the EXIF orientation is not 1.
+	 * The rotated image is saved with a `-rotated` suffix (or a `-scaled` suffix if the image was
+	 * scaled down as well), while the original image keeps its unrotated pixels and its EXIF
+	 * orientation. Image editors don’t apply the EXIF orientation when they resize an image, which
+	 * means that image sizes generated from the original image would be rotated.
+	 *
+	 * @since 2.6.3
+	 *
+	 * @param int $attachment_id An attachment ID.
+	 *
+	 * @return bool
+	 */
+	public static function is_exif_rotated_image( int $attachment_id ): bool {
+		static $cache = [];
+
+		if ( isset( $cache[ $attachment_id ] ) ) {
+			return $cache[ $attachment_id ];
+		}
+
+		$cache[ $attachment_id ] = false;
+
+		// Only images that WordPress changed on upload have an original image.
+		$meta = wp_get_attachment_metadata( $attachment_id, true );
+
+		if ( empty( $meta['original_image'] ) || ! function_exists( 'exif_read_data' ) ) {
+			return false;
+		}
+
+		$original = wp_get_original_image_path( $attachment_id, true );
+
+		if ( ! $original || ! file_exists( $original ) ) {
+			return false;
+		}
+
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Invalid EXIF data triggers warnings.
+		$exif = @exif_read_data( $original );
+
+		if ( ! empty( $exif['Orientation'] ) && 1 !== (int) $exif['Orientation'] ) {
+			$cache[ $attachment_id ] = true;
+		}
+
+		return $cache[ $attachment_id ];
+	}
+
+	/**
 	 * Gets cached mime types.
 	 *
 	 * Useful in combination with wp_check_filetype(), where you should pass a second parameter to

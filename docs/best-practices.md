@@ -56,6 +56,12 @@ add_filter('timmy/resize/src_image_size', static function () {
 });
 ```
 
+### Rotated images
+
+When an uploaded image has an EXIF orientation, WordPress saves a rotated version of the image with a `-rotated` suffix (or a `-scaled` suffix if the image is scaled down as well). The original image keeps its unrotated pixels. For these images, Timmy generates image sizes from the rotated image instead of the original image, so that the image sizes have the correct orientation.
+
+For existing images, Timmy will generate image sizes with the correct orientation on the fly. To update the image metadata in the database, you can regenerate the image sizes for these images, for example with `wp media regenerate`.
+
 ## Images requested through the REST API
 
 When you request an image through the REST API throught the `wp/v2/media` endpoint or through endpoints that use [media embeds](https://developer.wordpress.org/rest-api/using-the-rest-api/linking-and-embedding/#embedding), Timmy will generate missing image sizes on the fly. This is because WordPress will list all the image sizes that are available for a given image in the REST API response.

@@ -64,7 +64,7 @@ Filters the image size that is used to generate image sizes.
 **Parameters**
 
 - **$size**  
-	*(string)* Image size to use for resizing. Can be `full` or `original`. In case of `full`, a scaled image size will be used if scaled images are active. Default `original`.
+	*(string)* Image size to use for resizing. Can be `full` or `original`. In case of `full`, a scaled image size will be used if scaled images are active. Default `original`, or `full` if WordPress rotated the image based on its EXIF orientation, because the original image is not rotated.
 - **$attachment_id**  
 	*(int)* The attachment ID.
 

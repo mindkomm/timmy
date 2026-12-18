@@ -1227,20 +1227,26 @@ class Timmy {
      * high-resolution images, you might want to use the scaled image size to generated smaller
      * image sizes.
      *
+     * If WordPress rotated an image based on its EXIF orientation, the full image size is used,
+     * because the original image is not rotated.
+     *
      * @param int $attachment_id
      *
      * @return string|null
      */
     private function get_image_src_for_resize(int $attachment_id): ?string {
+        $default = Helper::is_exif_rotated_image($attachment_id) ? 'full' : 'original';
+
         /**
          * Filters the image size that is used to generate image sizes.
          *
          * @param string $size Image size to use for resizing. Can be 'full' or 'original. In case
          *                     of 'full', a scaled image size will be used if scaled images are
-         *                     active. Default 'original'.
+         *                     active. Default 'original', or 'full' if WordPress rotated the image
+         *                     based on its EXIF orientation.
          * @param int $attachment_id Attachment ID.
          */
-        $resize_src = apply_filters('timmy/resize/src_image_size', 'original', $attachment_id);
+        $resize_src = apply_filters('timmy/resize/src_image_size', $default, $attachment_id);
 
 		// Timber needs the file src as a URL. Also checks if ID belongs to an attachment.
         switch ($resize_src) {
